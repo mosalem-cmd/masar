@@ -322,7 +322,7 @@ function migrate() {
   S.projects.forEach(p => { p.money ??= defaultMoney(); p.refs ??= []; p.goals ??= []; p.milestones ??= []; p.cards ??= []; });
   if (S.profile.quitSet === undefined) { S.profile.quit = false; S.profile.quitSet = 1; }
   S.flags ??= {}; S.habits ??= [];
-  if (!S.subjects.some(x => x.lessons === 'law')) { const u = S.subjects.find(x => !x.lessons && String(x.name).trim() === 'القانون'); if (u) { Object.assign(u, { lessons: 'law', uni: false }); u.done ??= {}; u.review ??= {}; u.cur ??= {}; u.plan ??= []; u.refs ??= []; u.goals ??= []; u.written ??= []; S.flags.law1 = 1; } } if (S.health) S.health.plan ??= { days: [6, 0, 2, 3], time: (S.routine.find(r => r.cat === 'sport') || {}).start || '17:30', dur: 45, walk: true }; if (S.health && !S.flags.wt1) { S.flags.wt1 = 1; if (S.routine.some(r => r.cat === 'sport')) syncSport(); } S.focusLog ??= {}; S.cards ??= []; S.focus ??= null;
+  if (!S.subjects.some(x => x.lessons === 'law')) { const u = S.subjects.find(x => !x.lessons && /قانون/.test(String(x.name))); if (u) { Object.assign(u, { lessons: 'law', uni: false }); u.done ??= {}; u.review ??= {}; u.cur ??= {}; u.plan ??= []; u.refs ??= []; u.goals ??= []; u.written ??= []; S.flags.law1 = 1; } } if (S.health) S.health.plan ??= { days: [6, 0, 2, 3], time: (S.routine.find(r => r.cat === 'sport') || {}).start || '17:30', dur: 45, walk: true }; if (S.health && !S.flags.wt1) { S.flags.wt1 = 1; if (S.routine.some(r => r.cat === 'sport')) syncSport(); } S.focusLog ??= {}; S.cards ??= []; S.focus ??= null;
   if (!S.flags.hab1) { S.flags.hab1 = 1; if (S.profile.quit === true) S.habits.push({ id: 'h_legacy', key: 'legacy', name: 'عادتي', kind: 'quit', start: S.quit.start, relapses: S.quit.relapses || [], urges: S.quit.urges || [], checks: {} }); }
   if (S.flags.setup === undefined) S.flags.setup = 1; S.settings.autoFrom ??= 420; S.settings.autoTo ??= 1320;
   S.subjects.forEach(s => { s.cur ??= {}; s.written ??= []; if (s.uni === undefined) s.uni = !['math', 'physics', 'english', 'french'].includes(s.id); s.plan ??= []; if (s.goals?.length) { s.plan.push({ id: uid(), t: 'أهداف سابقة', due: '', steps: s.goals.map(g => ({ id: g.id, t: g.t, mins: 60, done: !!g.done })) }); s.goals = []; } });
@@ -771,7 +771,8 @@ VIEWS.cq = v => {
 };
 VIEWS.subject = v => {
   const s = S.subjects.find(x => x.id === v.id); if (!s) return VIEWS.lessons();
-  const tab = R.sub[s.id] || 'plan', L = LESSONS[s.lessons] || [], p = subjectPct(s), today = logicalToday();
+  if (!s.lessons && /قانون/.test(String(s.name)) && !S.subjects.some(x => x.lessons === 'law')) { Object.assign(s, { lessons: 'law', uni: false }); s.done ??= {}; s.review ??= {}; s.cur ??= {}; s.plan ??= []; s.refs ??= []; s.goals ??= []; s.written ??= []; save(); }
+  const L = LESSONS[s.lessons] || [], tab = R.sub[s.id] || (L.length ? 'lessons' : 'plan'), p = subjectPct(s), today = logicalToday();
   let body = '';
   if (tab === 'lessons') body = L.length ? `<div class="card">${L.map((l, i) => { const d = s.done[l.id]; return `<button class="list-row press" style="width:100%;text-align:right" data-a="openLesson" data-s="${s.id}" data-l="${l.id}"><span class="sym sm c-${d ? 'teal' : s.color}" style="font-family:inherit">${d ? ic('check') : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><br><small class="muted">${l.mins} دقيقة · ${l.ex.length} تمارين</small></span>${d ? `<span class="tag ok">${d.score}/${l.ex.length}</span>` : '<span class="tag">لم يبدأ</span>'}</button>`; }).join('')}</div>${s.lessons === 'law' ? lawFinalCard(s) : ''}` : `<div class="card empty">لا توجد دروس مكتوبة لهذه المادة بعد. استعمل الأهداف والمراجع.</div>`;
   if (tab === 'written') body = `<div class="card">${s.written.length ? s.written.map(w => `<button class="list-row press" style="width:100%;text-align:right;display:block" data-a="editWritten" data-s="${s.id}" data-id="${w.id}"><b dir="auto">${esc(w.t)}</b><div class="muted" dir="auto" style="font-size:13px;white-space:pre-wrap;max-height:3.4em;overflow:hidden">${esc(w.b)}</div></button>`).join('') : '<div class="empty">اكتب دروسك وملخصاتك هنا</div>'}</div><button class="add-row press" data-a="addWritten" data-s="${s.id}">${ic('plus')} درس مكتوب</button>`;
@@ -781,7 +782,7 @@ VIEWS.subject = v => {
   return {
     title: s.name,
     html: `<div class="big"><div class="row">${symHtml(s.sym, s.color)}<div class="grow"><h4>${esc(s.name)}</h4><p>${s.paused ? 'مؤجّلة حالياً' : 'التقدم الكلي'}</p></div><span class="pct">${p}%</span></div>${bar(p)}</div>
-    <div class="seg">${(s.uni ? [['plan', 'الخطة'], ['refs', 'الروابط والكتب'], ['written', 'دروس مكتوبة']] : [['plan', 'الخطة'], ['lessons', 'تمارين'], ['refs', 'المراجع'], ['review', 'المراجعة']]).map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="subTab" data-k="${s.id}" data-v="${k}">${l}</button>`).join('')}</div>${body}
+    <div class="seg">${(s.uni ? [['plan', 'الخطة'], ['refs', 'الروابط والكتب'], ['written', 'دروس مكتوبة']] : [['plan', 'الخطة'], ['lessons', 'الدروس'], ['refs', 'المراجع'], ['review', 'المراجعة']]).map(([k, l]) => `<button class="${tab === k ? 'on' : ''}" data-a="subTab" data-k="${s.id}" data-v="${k}">${l}</button>`).join('')}</div>${body}
     <button class="btn bad block sm" style="margin-top:20px" data-a="delSubject" data-id="${s.id}">${ic('trash')} حذف المادة</button>`
   };
 };
