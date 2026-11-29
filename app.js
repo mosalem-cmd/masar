@@ -305,7 +305,7 @@ function applyPack(id) {
     S.subjects.push(sb); S.targets.push({ id: uid(), name: n, hours: hrs, prio: 2, subject: id }); }
   delete S.plan[logicalToday()]; save(); return true;
 }
-function offerLaw() { if (S.flags.law1 || hasPack('law') || S.flags.setup !== 1) return false; S.flags.law1 = 1; save();
+function offerLaw() { if (S.flags.law1 || hasPack('law') || S.flags.setup === 0) return false; S.flags.law1 = 1; save();
   sheet('مادة جديدة: القانون', `<p style="margin-top:0">أُضيفت مذكرة «المدخل لدراسة القانون»: 7 دروس من الملخص مع توسعة من المذكرة، واختبار لكل درس يمكن إعادته بأسئلة مختلفة أو بأسلوب صح/خطأ، واختبار عام.</p><div class="btns"><button class="btn" data-a="closeSheet">لاحقاً</button><button class="btn pri" data-a="addLaw">أضف المادة</button></div>`); return true; }
 function showSetup() {
   const opt = (arr, sel) => arr.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
