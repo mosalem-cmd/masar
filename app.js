@@ -806,9 +806,12 @@ VIEWS.lesson = v => {
 
 // ---------- اختبارات الدروس (مادة القانون وأي مادة بها أسئلة pool) ----------
 const lqRec = id => ((S.lq ||= {})[id] ||= { n: 0, best: 0, seen: [] });
-function lawQuizCard(s, l) { const r = lqRec(l.id);
+const lqLockInfo = (s, lid) => { const r = lqRec(lid), t = logicalToday(), next = lid === 'final' ? r.nextFinal : s.review?.[lid]?.next; return { r, locked: !!r.locked && !!next && next > t, next }; };
+function lawQuizCard(s, l) { const r = lqRec(l.id), k = lqLockInfo(s, l.id);
+  if (k.locked) return `<div class="card lesson-sec"><h3>${ic('check')} اختبار الدرس</h3><div class="note" style="margin:0 0 10px">أنجزت الاختبار: ${r.attempt?.pct ?? r.last}% · يُفتح للإعادة ضمن المراجعة يوم ${fmtShort(k.next)}</div><div class="btns"><button class="btn pri" data-a="lrOpen" data-s="${s.id}" data-l="${l.id}">الملخص والملاحظات ونتيجتي</button></div></div>`;
   return `<div class="card lesson-sec"><h3>${ic('check')} اختبار الدرس</h3><p class="muted" style="margin-top:0">${l.pool.length} سؤالاً في بنك الأسئلة. كل مرة تحصل على أسئلة مختلفة، ويمكنك تغيير الأسلوب (اختيار من متعدد أو صح/خطأ).</p>${r.n ? `<div class="note" style="margin:0 0 10px">محاولاتك: ${r.n} · أفضل نتيجة: ${r.best}%</div>` : ''}<div class="btns"><button class="btn pri" data-a="lqStart" data-s="${s.id}" data-l="${l.id}" data-mode="mc" data-fresh="1">اختبار اختيار من متعدد</button><button class="btn" data-a="lqStart" data-s="${s.id}" data-l="${l.id}" data-mode="tf" data-fresh="1">اختبار صح أو خطأ</button></div></div>`; }
-function lawFinalCard(s) { const L = LESSONS[s.lessons] || [], done = L.filter(l => s.done[l.id]).length, r = lqRec('final');
+function lawFinalCard(s) { const L = LESSONS[s.lessons] || [], done = L.filter(l => s.done[l.id]).length, r = lqRec('final'), k = lqLockInfo(s, 'final');
+  if (k.locked) return `<div class="card"><h3>الاختبار العام</h3><div class="note" style="margin:0 0 10px">أنجزته: ${r.attempt?.pct ?? r.last}% · يُفتح للإعادة يوم ${fmtShort(k.next)}</div><button class="btn pri block" data-a="lrOpen" data-s="${s.id}" data-l="final">عرض نتيجتي وأخطائي</button></div>`;
   return `<div class="card"><h3>الاختبار العام</h3><p class="muted" style="margin-top:0">15 سؤالاً من جميع الدروس، تتغير في كل مرة.${done < L.length ? ` (أنهيت ${done} من ${L.length} دروس؛ يُفضّل إنهاؤها أولاً.)` : ''}</p>${r.n ? `<div class="note" style="margin:0 0 10px">محاولاتك: ${r.n} · أفضل نتيجة: ${r.best}%</div>` : ''}<div class="btns"><button class="btn pri" data-a="lqStart" data-s="${s.id}" data-l="final" data-mode="mc" data-fresh="1">ابدأ الاختبار العام</button><button class="btn" data-a="lqStart" data-s="${s.id}" data-l="final" data-mode="tf" data-fresh="1">صح أو خطأ</button></div></div>`; }
 function lqBuild(sub, lid, mode, fresh) {
   const L = LESSONS[sub.lessons] || [], rec = lqRec(lid), shf = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
@@ -828,9 +831,22 @@ VIEWS.lq = v => {
   const all = q.qs.every((_, k) => q.ans[k] != null), pct = q.qs.length ? Math.round(q.score / q.qs.length * 100) : 0, pass = q.done && pct >= 80;
   const qs = q.qs.map((x, k) => `<div class="card qz"><div class="qn">السؤال ${k + 1} من ${q.qs.length}</div><div class="qt" dir="auto" style="white-space:pre-line">${esc(x.q)}</div><div class="opts">${x.o.map((o, j) => `<button class="opt press ${q.ans[k] === j && !q.done ? 'sel' : ''} ${q.done && j === x.a ? 'right' : ''} ${q.done && q.ans[k] === j && j !== x.a ? 'wrong' : ''}" dir="auto" data-a="lqAns" data-i="${k}" data-j="${j}" ${q.done ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>${q.done && q.ans[k] !== x.a ? `<div class="note" style="margin-top:8px">الصحيح: ${esc(q.mode === 'tf' ? (x.a === 0 ? 'صح' : 'خطأ, والإجابة الصحيحة: ' + x.ok) : x.ok)}</div>` : ''}</div>`).join('');
   const res = q.done ? `<div class="card"><h3>${pass ? 'أحسنت' : 'تحتاج مراجعة'}</h3><div class="row"><b class="grow" style="font-size:22px">${q.score} من ${q.qs.length} · ${pct}%</b><span class="tag ${pass ? 'ok' : 'warn'}">${pass ? 'ناجح' : 'المطلوب 80%'}</span></div>
-    <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode}" data-fresh="1">أسئلة مختلفة</button><button class="btn" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode}" data-fresh="0">نفس الأسئلة</button></div>
-    <div class="btns" style="margin-top:8px"><button class="btn" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode === 'mc' ? 'tf' : 'mc'}" data-fresh="1">${q.mode === 'mc' ? 'بأسلوب صح أو خطأ' : 'بأسلوب الاختيار'}</button><button class="btn" data-a="back">رجوع</button></div></div>` : '';
+    <div class="note">اكتمل الاختبار ولا يمكن إعادته الآن. انتقل إلى المراجعة${lqRec(q.l).nextShown ? ' (تُفتح الإعادة يوم ' + fmtShort(lqRec(q.l).nextShown) + ')' : ''}، وفيها الملخص وملاحظاتك وأخطاؤك.</div>
+    <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="lrOpen" data-s="${q.s}" data-l="${q.l}">الملخص والمراجعة</button><button class="btn" data-a="back">رجوع</button></div></div>` : '';
   return { title: l.title + (q.mode === 'tf' ? ' · صح/خطأ' : ''), html: `${res}${qs}${q.done ? '' : `<button class="btn pri block" style="margin-top:6px" data-a="lqCheck" ${all ? '' : 'disabled'}>تحقق من إجاباتي</button>`}<div style="height:84px"></div>` };
+};
+
+VIEWS.lreview = v => {
+  const s = S.subjects.find(x => x.id === v.s), L = LESSONS[s?.lessons] || [], fin = v.l === 'final', l = fin ? null : L.find(x => x.id === v.l); if (!s || (!fin && !l)) return VIEWS.lessons();
+  const r = lqRec(v.l), k = lqLockInfo(s, v.l), at = r.attempt, wrong = (at?.items || []).filter(x => !x.right);
+  const det = at ? `<div class="card"><h3>نتيجة آخر اختبار</h3><div class="row"><b class="grow" style="font-size:22px">${at.score} من ${at.items.length} · ${at.pct}%</b><span class="tag ${at.pct >= 80 ? 'ok' : 'warn'}">${fmtShort(at.date)}</span></div>
+    <details style="margin-top:10px"><summary>عرض كل الأسئلة وإجاباتي (${at.items.length})</summary>${at.items.map((x, i) => `<div class="list-row" style="display:block"><div dir="auto" style="white-space:pre-line"><b>${i + 1}. ${esc(x.q)}</b></div><small class="${x.right ? 'ok-tx' : 'bad-tx'}">${x.right ? 'صحيح' : 'خطأ'}</small> <small class="muted">${x.right ? '' : 'إجابتي: ' + esc(x.mine) + ' · '}${x.tf ? '' : 'الصحيح: ' + esc(x.ok)}</small></div>`).join('')}</details></div>
+    ${wrong.length ? `<div class="card"><h3>ما أخطأت فيه</h3>${wrong.map(x => `<div class="list-row" style="display:block"><div dir="auto" style="white-space:pre-line">${esc(x.q)}</div><small class="ok-tx">الصحيح: ${esc(x.tf ? 'راجع نص الدرس' : x.ok)}</small></div>`).join('')}</div>` : ''}` : '<div class="card empty">لم تجرِ اختباراً بعد.</div>';
+  const sum = fin ? `<div class="card"><h3>ملخصات الدروس</h3>${L.map(x => `<details><summary><b>${esc(x.title)}</b></summary><div class="body" style="margin-top:8px">${x.idea}</div></details>`).join('')}</div>` : `<div class="card lesson-sec"><h3>${ic('sparkle')} الملخص</h3><div class="body">${l.example}</div><hr style="border:0;border-top:1px solid var(--line);margin:12px 0"><div class="body">${l.idea}</div></div>`;
+  const note = fin ? '' : `<div class="card"><h3>ملاحظاتي</h3><form data-f="saveLawNote" data-l="${v.l}"><textarea class="input" name="note" rows="4" dir="auto" placeholder="اكتب ما تريد تذكره في هذا الدرس">${esc(r.note || '')}</textarea><button class="btn pri block" style="margin-top:8px">حفظ الملاحظات</button></form></div>`;
+  const nxt = k.next ? `<div class="note">${k.locked ? 'الإعادة مقفلة حتى ' + fmtShort(k.next) + ' (موعد المراجعة).' : 'حان موعد المراجعة: يمكنك إعادة الاختبار الآن.'}</div>` : '';
+  const again = !k.locked && at ? `<div class="btns"><button class="btn pri" data-a="lqStart" data-s="${s.id}" data-l="${v.l}" data-mode="mc" data-fresh="1">إعادة بأسئلة جديدة</button><button class="btn" data-a="lqStart" data-s="${s.id}" data-l="${v.l}" data-mode="tf" data-fresh="1">صح أو خطأ</button></div>` : '';
+  return { title: fin ? 'مراجعة الاختبار العام' : 'مراجعة: ' + l.title, html: `${nxt}${again}${det}${sum}${note}<div style="height:84px"></div>` };
 };
 VIEWS.review = () => {
   const today = logicalToday(), items = [];
@@ -1299,7 +1315,7 @@ const A = {
   delSubject: async d => { if (!(await ask('حذف المادة وأهدافها ومراجعها؟', 'حذف'))) return; S.subjects = S.subjects.filter(x => x.id !== d.id); S.routine.forEach(r => { if (r.subject === d.id) delete r.subject; }); save(); back(); },
   openSubject: d => go('subject', { id: d.id }),
   subTab: d => { R.sub[d.k] = d.v; render(); },
-  openLesson: d => { S.lastLesson = { s: d.s, l: d.l }; save(); if (d.review) delete R.ls[d.l]; R.ls[d.l] = R.ls[d.l] && !d.review ? R.ls[d.l] : { ans: {}, review: !!d.review }; go('lesson', { s: d.s, l: d.l, review: !!d.review }); },
+  openLesson: d => { if (d.review && (findLesson(d.l) || {}).pool) return A.lrOpen({ s: d.s, l: d.l }); S.lastLesson = { s: d.s, l: d.l }; save(); if (d.review) delete R.ls[d.l]; R.ls[d.l] = R.ls[d.l] && !d.review ? R.ls[d.l] : { ans: {}, review: !!d.review }; go('lesson', { s: d.s, l: d.l, review: !!d.review }); },
   goReview: () => go('review'),
   answerChoice: d => { const l = findLesson(d.l), e = l.ex[d.i], st = R.ls[d.l], a = st.ans[d.i] ||= { tries: 0 }; if (a.ok) return; a.tries++; if (+d.j === e.a) { a.ok = true; delete a.wrong; } else a.wrong = +d.j; afterAnswer(l, st); },
   answerText: d => {
@@ -1341,7 +1357,7 @@ const A = {
   nextCl: d => { while (['cq', 'cl'].includes(cur().v)) R.stack.pop(); R.q = null; go('cl', { s: d.s, l: d.id }); },
   startQuiz: d => { R.q = null; go('cq', { s: d.s, l: d.id }); },
   addLaw: () => { applyPack('law'); closeSheet(true); render(); toast('أُضيفت مادة القانون', 'ok'); },
-  lqStart: d => { const sub = S.subjects.find(x => x.id === d.s); if (!sub) return; const qs = lqBuild(sub, d.l, d.mode, d.fresh !== '0'); if (!qs.length) return toast('لا توجد أسئلة');
+  lqStart: d => { const sub = S.subjects.find(x => x.id === d.s); if (!sub) return; { const k = lqLockInfo(sub, d.l); if (k.locked) { toast('أنجزت هذا الاختبار؛ يُفتح للإعادة يوم ' + fmtShort(k.next)); return A.lrOpen({ s: d.s, l: d.l }); } if (lqRec(d.l).locked) lqRec(d.l).locked = false; } const qs = lqBuild(sub, d.l, d.mode, d.fresh !== '0'); if (!qs.length) return toast('لا توجد أسئلة');
     R.lq = { s: d.s, l: d.l, mode: d.mode, qs, ans: [], done: false, score: 0 }; if (cur().v === 'lq') { R.stack.pop(); } go('lq', {}); },
   lqAns: d => { if (!R.lq || R.lq.done) return; R.lq.ans[+d.i] = +d.j; render(); },
   lqCheck: () => { const q = R.lq; if (!q || q.done || !q.qs.every((_, k) => q.ans[k] != null)) return; q.done = true; q.score = q.qs.filter((x, k) => q.ans[k] === x.a).length;
@@ -1349,7 +1365,11 @@ const A = {
     const L = LESSONS[(S.subjects.find(x => x.id === q.s) || {}).lessons] || []; if (q.l !== 'final' && L.length && rec.seen.length >= L.find(x => x.id === q.l).pool.length) rec.seen = [];
     const sub = S.subjects.find(x => x.id === q.s); if (sub && q.l !== 'final' && pct >= 80 && !sub.done[q.l]) sub.done[q.l] = { date: logicalToday(), score: q.score }, sub.review[q.l] ||= { step: 0, next: addDays(logicalToday(), 1) };
     if (sub && q.mode === 'mc') { const lObj = q.l === 'final' ? { id: 'final' } : L.find(x => x.id === q.l); addCards(sub, lObj, q.qs, q.ans); }
+    { const t = logicalToday(); rec.attempt = { date: t, mode: q.mode, pct, score: q.score, items: q.qs.map((x, k) => ({ q: x.q, ok: x.ok, mine: x.o[q.ans[k]], right: q.ans[k] === x.a, tf: q.mode === 'tf' })) };
+      rec.locked = true; if (q.l === 'final') rec.nextFinal = addDays(t, 1); else if (sub) { const r = sub.review[q.l] ||= { step: 0, next: addDays(t, 1) }; if (pct < 80) { r.step = 0; r.next = addDays(t, 1); } else if (r.next <= t) { r.step = Math.min((r.step || 0) + 1, 4); r.next = addDays(t, [1, 3, 7, 16, 35][r.step]); } }
+      rec.nextShown = q.l === 'final' ? rec.nextFinal : sub?.review?.[q.l]?.next; }
     save(); render(true); if (pct >= 80) confetti(); },
+  lrOpen: d => { go('lreview', { s: d.s, l: d.l }); },
   qAns: d => { if (!R.q || R.q.done) return; R.q.ans[+d.i] = +d.j; render(); },
   qRetry: () => { const v = cur(); R.q = null; render(); },
   qCheck: () => { const q = R.q, s = S.subjects.find(x => x.id === q.s), l = currOf(s).find(x => x.id === q.l); if (!q.qs.every((_, k) => q.ans[k] != null)) return;
@@ -1541,6 +1561,7 @@ const F = {
   saveProjectEdit: (fd, f) => { const p = S.projects.find(x => x.id === f.dataset.id); p.name = fd.get('name').trim(); p.desc = fd.get('desc').trim(); if (fd.has('sym')) p.sym = fd.get('sym').trim() || p.sym; p.color = fd.get('color') || p.color; save(); closeSheet(); render(); },
   saveLink: (fd, f) => { let url = fd.get('url').trim(); if (!/^https?:\/\//i.test(url)) return toast('الرابط يجب أن يبدأ بـ https://', 'bad'); ownerOf(f.dataset.k, f.dataset.o).refs.push({ id: uid(), type: 'link', title: fd.get('title').trim(), url, video: !!fd.get('video') }); save(); closeSheet(); render(); },
   saveSleep: fd => { const t = logicalToday(); S.health.sleep[t] = { bed: fd.get('bed'), wake: fd.get('wake'), q: +fd.get('q') || 3 }; save(); render(); const h = durMin(fd.get('bed'), fd.get('wake')) / 60; toast(h >= 7 ? `نمت ${h.toFixed(1)} ساعة، ممتاز` : `نمت ${h.toFixed(1)} ساعة. حاول النوم أبكر الليلة`, h >= 7 ? 'ok' : ''); },
+  saveLawNote: (fd, f) => { lqRec(f.dataset.l).note = fd.get('note').trim(); save(); toast('حُفظت ملاحظاتك', 'ok'); },
   saveSet: (fd, f) => { const n = parseInt(normDigits(fd.get('n'))); if (!(n >= 0)) return toast('اكتب رقماً'); const t = logicalToday(), ses = S.health.sessions[t] ||= { sets: {} }, arr = ses.sets[f.dataset.id] ||= []; arr[+f.dataset.i] = n; for (let i = 0; i < arr.length; i++) if (arr[i] === undefined) arr[i] = null; save(); closeSheet(); R.rest = { end: Date.now() + exP(f.dataset.id).rest * 1000 }; render(); },
   saveHabits: fd => { const t = logicalToday(), add = (key, name, kind) => { const h = { id: uid(), key, name, kind, start: t, relapses: [], urges: [], checks: {} }; S.habits.push(h); return h; }; let last = null;
     fd.getAll('hq').forEach(k => last = add(k, H_QUIT.find(x => x[0] === k)[1], 'quit')); fd.getAll('hb').forEach(k => last = add(k, H_BUILD.find(x => x[0] === k)[1], 'build'));
