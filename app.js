@@ -292,7 +292,7 @@ const PACKS = {
   law: ['القانون (المدخل لدراسة القانون)', '7 دروس من المذكرة باختبارات قابلة للإعادة واختبار عام']
 };
 const PACK_SUBJ = { math: ['الرياضيات', 'π', 'indigo', 4], physics: ['الفيزياء', 'F=ma', 'cyan', 3], english: ['الإنجليزية', 'Aع', 'amber', 3], french: ['الفرنسية', 'Fr', 'rose', 3], law: ['القانون', '§', 'violet', 3] };
-function hasPack(id) { return id === 'prayer' ? S.routine.some(r => r.cat === 'prayer') : id === 'sport' ? S.projects.some(p => p.id === 'health') : S.subjects.some(x => x.id === id); }
+function hasPack(id) { if (id === 'law' && S.subjects.some(x => x.lessons === 'law')) return true; return id === 'prayer' ? S.routine.some(r => r.cat === 'prayer') : id === 'sport' ? S.projects.some(p => p.id === 'health') : S.subjects.some(x => x.id === id); }
 function applyPack(id) {
   if (hasPack(id)) return false; const t = logicalToday(), ALL = [0, 1, 2, 3, 4, 5, 6], P = [0, 10, 20, 30, 40, 50];
   const r = (name, start, end, cat, w, al, x = {}) => ({ id: uid(), name, start, end, days: ALL.slice(), cat, w, al, ...x });
@@ -321,7 +321,8 @@ function migrate() {
   S.library ??= []; S.exams ??= []; S.todos ??= []; S.targets ??= []; S.plan ??= {}; S.reviews ??= {}; S.top3 ??= {}; S.settings.maxAuto ??= 120; S.settings.reviewTime ??= '21:30'; S.settings.dayView ??= 'table'; S.cele ??= {}; S.extra ??= {}; S.log ??= {};
   S.projects.forEach(p => { p.money ??= defaultMoney(); p.refs ??= []; p.goals ??= []; p.milestones ??= []; p.cards ??= []; });
   if (S.profile.quitSet === undefined) { S.profile.quit = false; S.profile.quitSet = 1; }
-  S.flags ??= {}; S.habits ??= []; if (S.health) S.health.plan ??= { days: [6, 0, 2, 3], time: (S.routine.find(r => r.cat === 'sport') || {}).start || '17:30', dur: 45, walk: true }; if (S.health && !S.flags.wt1) { S.flags.wt1 = 1; if (S.routine.some(r => r.cat === 'sport')) syncSport(); } S.focusLog ??= {}; S.cards ??= []; S.focus ??= null;
+  S.flags ??= {}; S.habits ??= [];
+  if (!S.subjects.some(x => x.lessons === 'law')) { const u = S.subjects.find(x => !x.lessons && String(x.name).trim() === 'القانون'); if (u) { Object.assign(u, { lessons: 'law', uni: false }); u.done ??= {}; u.review ??= {}; u.cur ??= {}; u.plan ??= []; u.refs ??= []; u.goals ??= []; u.written ??= []; S.flags.law1 = 1; } } if (S.health) S.health.plan ??= { days: [6, 0, 2, 3], time: (S.routine.find(r => r.cat === 'sport') || {}).start || '17:30', dur: 45, walk: true }; if (S.health && !S.flags.wt1) { S.flags.wt1 = 1; if (S.routine.some(r => r.cat === 'sport')) syncSport(); } S.focusLog ??= {}; S.cards ??= []; S.focus ??= null;
   if (!S.flags.hab1) { S.flags.hab1 = 1; if (S.profile.quit === true) S.habits.push({ id: 'h_legacy', key: 'legacy', name: 'عادتي', kind: 'quit', start: S.quit.start, relapses: S.quit.relapses || [], urges: S.quit.urges || [], checks: {} }); }
   if (S.flags.setup === undefined) S.flags.setup = 1; S.settings.autoFrom ??= 420; S.settings.autoTo ??= 1320;
   S.subjects.forEach(s => { s.cur ??= {}; s.written ??= []; if (s.uni === undefined) s.uni = !['math', 'physics', 'english', 'french'].includes(s.id); s.plan ??= []; if (s.goals?.length) { s.plan.push({ id: uid(), t: 'أهداف سابقة', due: '', steps: s.goals.map(g => ({ id: g.id, t: g.t, mins: 60, done: !!g.done })) }); s.goals = []; } });
