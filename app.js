@@ -288,9 +288,10 @@ const PACKS = {
   math: ['الرياضيات من الصفر', '20 درساً مرتبة باختبارات، وخطة بالأشهر'],
   english: ['الإنجليزية (A2 إلى B2)', '16 درساً باختبارات، وخطة بالأشهر'],
   french: ['الفرنسية للمبتدئين', '16 درساً باختبارات، وخطة بالأشهر'],
-  physics: ['الفيزياء من الصفر', 'خطة بأهداف كبرى وخطوات، دون دروس']
+  physics: ['الفيزياء من الصفر', 'خطة بأهداف كبرى وخطوات، دون دروس'],
+  law: ['القانون (المدخل لدراسة القانون)', '7 دروس من المذكرة باختبارات قابلة للإعادة واختبار عام']
 };
-const PACK_SUBJ = { math: ['الرياضيات', 'π', 'indigo', 4], physics: ['الفيزياء', 'F=ma', 'cyan', 3], english: ['الإنجليزية', 'Aع', 'amber', 3], french: ['الفرنسية', 'Fr', 'rose', 3] };
+const PACK_SUBJ = { math: ['الرياضيات', 'π', 'indigo', 4], physics: ['الفيزياء', 'F=ma', 'cyan', 3], english: ['الإنجليزية', 'Aع', 'amber', 3], french: ['الفرنسية', 'Fr', 'rose', 3], law: ['القانون', '§', 'violet', 3] };
 function hasPack(id) { return id === 'prayer' ? S.routine.some(r => r.cat === 'prayer') : id === 'sport' ? S.projects.some(p => p.id === 'health') : S.subjects.some(x => x.id === id); }
 function applyPack(id) {
   if (hasPack(id)) return false; const t = logicalToday(), ALL = [0, 1, 2, 3, 4, 5, 6], P = [0, 10, 20, 30, 40, 50];
@@ -304,6 +305,8 @@ function applyPack(id) {
     S.subjects.push(sb); S.targets.push({ id: uid(), name: n, hours: hrs, prio: 2, subject: id }); }
   delete S.plan[logicalToday()]; save(); return true;
 }
+function offerLaw() { if (S.flags.law1 || hasPack('law') || S.flags.setup !== 1) return false; S.flags.law1 = 1; save();
+  sheet('مادة جديدة: القانون', `<p style="margin-top:0">أُضيفت مذكرة «المدخل لدراسة القانون»: 7 دروس من الملخص مع توسعة من المذكرة، واختبار لكل درس يمكن إعادته بأسئلة مختلفة أو بأسلوب صح/خطأ، واختبار عام.</p><div class="btns"><button class="btn" data-a="closeSheet">لاحقاً</button><button class="btn pri" data-a="addLaw">أضف المادة</button></div>`); return true; }
 function showSetup() {
   const opt = (arr, sel) => arr.map(v => `<option value="${v}" ${v === sel ? 'selected' : ''}>${v}</option>`).join('');
   sheet('أهلاً بك في MASAR', `<form data-f="saveSetup"><p class="muted" style="margin-top:0">أخبرنا عن يومك، وأضف ما يناسبك. كل شيء قابل للتعديل لاحقاً.</p>
@@ -769,7 +772,7 @@ VIEWS.subject = v => {
   const s = S.subjects.find(x => x.id === v.id); if (!s) return VIEWS.lessons();
   const tab = R.sub[s.id] || 'plan', L = LESSONS[s.lessons] || [], p = subjectPct(s), today = logicalToday();
   let body = '';
-  if (tab === 'lessons') body = L.length ? `<div class="card">${L.map((l, i) => { const d = s.done[l.id]; return `<button class="list-row press" style="width:100%;text-align:right" data-a="openLesson" data-s="${s.id}" data-l="${l.id}"><span class="sym sm c-${d ? 'teal' : s.color}" style="font-family:inherit">${d ? ic('check') : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><br><small class="muted">${l.mins} دقيقة · ${l.ex.length} تمارين</small></span>${d ? `<span class="tag ok">${d.score}/${l.ex.length}</span>` : '<span class="tag">لم يبدأ</span>'}</button>`; }).join('')}</div>` : `<div class="card empty">لا توجد دروس مكتوبة لهذه المادة بعد. استعمل الأهداف والمراجع.</div>`;
+  if (tab === 'lessons') body = L.length ? `<div class="card">${L.map((l, i) => { const d = s.done[l.id]; return `<button class="list-row press" style="width:100%;text-align:right" data-a="openLesson" data-s="${s.id}" data-l="${l.id}"><span class="sym sm c-${d ? 'teal' : s.color}" style="font-family:inherit">${d ? ic('check') : i + 1}</span><span class="grow"><b>${esc(l.title)}</b><br><small class="muted">${l.mins} دقيقة · ${l.ex.length} تمارين</small></span>${d ? `<span class="tag ok">${d.score}/${l.ex.length}</span>` : '<span class="tag">لم يبدأ</span>'}</button>`; }).join('')}</div>${s.lessons === 'law' ? lawFinalCard(s) : ''}` : `<div class="card empty">لا توجد دروس مكتوبة لهذه المادة بعد. استعمل الأهداف والمراجع.</div>`;
   if (tab === 'written') body = `<div class="card">${s.written.length ? s.written.map(w => `<button class="list-row press" style="width:100%;text-align:right;display:block" data-a="editWritten" data-s="${s.id}" data-id="${w.id}"><b dir="auto">${esc(w.t)}</b><div class="muted" dir="auto" style="font-size:13px;white-space:pre-wrap;max-height:3.4em;overflow:hidden">${esc(w.b)}</div></button>`).join('') : '<div class="empty">اكتب دروسك وملخصاتك هنا</div>'}</div><button class="add-row press" data-a="addWritten" data-s="${s.id}">${ic('plus')} درس مكتوب</button>`;
   if (tab === 'refs') body = refsHtml('s', s.id, s.refs);
   if (tab === 'plan') body = planHtml(s);
@@ -796,8 +799,37 @@ VIEWS.lesson = v => {
     title: st.review ? 'مراجعة' : 'درس',
     html: `<div class="big"><div class="row">${symHtml(s.sym, s.color, 'sm')}<div class="grow"><h4>${esc(l.title)}</h4><p>${esc(s.name)} · ${l.mins} دقيقة</p></div></div></div>
     ${st.review ? '' : `<div class="card lesson-sec"><h3>${ic('sparkle')} مثال</h3><div class="body">${l.example}</div></div><div class="card lesson-sec"><h3>${ic('info')} الفكرة</h3><div class="body">${l.idea}</div></div>`}
-    <div class="card lesson-sec"><h3>${ic('edit')} تمارين</h3>${exHtml}</div>`
+    <div class="card lesson-sec"><h3>${ic('edit')} تمارين</h3>${exHtml}</div>${l.pool ? lawQuizCard(s, l) : ''}`
   };
+};
+
+// ---------- اختبارات الدروس (مادة القانون وأي مادة بها أسئلة pool) ----------
+const lqRec = id => ((S.lq ||= {})[id] ||= { n: 0, best: 0, seen: [] });
+function lawQuizCard(s, l) { const r = lqRec(l.id);
+  return `<div class="card lesson-sec"><h3>${ic('check')} اختبار الدرس</h3><p class="muted" style="margin-top:0">${l.pool.length} سؤالاً في بنك الأسئلة. كل مرة تحصل على أسئلة مختلفة، ويمكنك تغيير الأسلوب (اختيار من متعدد أو صح/خطأ).</p>${r.n ? `<div class="note" style="margin:0 0 10px">محاولاتك: ${r.n} · أفضل نتيجة: ${r.best}%</div>` : ''}<div class="btns"><button class="btn pri" data-a="lqStart" data-s="${s.id}" data-l="${l.id}" data-mode="mc" data-fresh="1">اختبار اختيار من متعدد</button><button class="btn" data-a="lqStart" data-s="${s.id}" data-l="${l.id}" data-mode="tf" data-fresh="1">اختبار صح أو خطأ</button></div></div>`; }
+function lawFinalCard(s) { const L = LESSONS[s.lessons] || [], done = L.filter(l => s.done[l.id]).length, r = lqRec('final');
+  return `<div class="card"><h3>الاختبار العام</h3><p class="muted" style="margin-top:0">15 سؤالاً من جميع الدروس، تتغير في كل مرة.${done < L.length ? ` (أنهيت ${done} من ${L.length} دروس؛ يُفضّل إنهاؤها أولاً.)` : ''}</p>${r.n ? `<div class="note" style="margin:0 0 10px">محاولاتك: ${r.n} · أفضل نتيجة: ${r.best}%</div>` : ''}<div class="btns"><button class="btn pri" data-a="lqStart" data-s="${s.id}" data-l="final" data-mode="mc" data-fresh="1">ابدأ الاختبار العام</button><button class="btn" data-a="lqStart" data-s="${s.id}" data-l="final" data-mode="tf" data-fresh="1">صح أو خطأ</button></div></div>`; }
+function lqBuild(sub, lid, mode, fresh) {
+  const L = LESSONS[sub.lessons] || [], rec = lqRec(lid), shf = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(p => p[1]);
+  let items; // [{key, str}]
+  if (lid === 'final') { items = L.flatMap(l => (l.pool || []).map((str, i) => ({ key: l.id + ':' + i, str }))); const n = 15; const unseen = items.filter(x => !rec.seen.includes(x.key)); items = shf(unseen).concat(shf(items.filter(x => rec.seen.includes(x.key)))).slice(0, n); }
+  else { const l = L.find(x => x.id === lid), all = l.pool.map((str, i) => ({ key: lid + ':' + i, str })), n = Math.min(mode === 'tf' ? 8 : 6, all.length);
+    if (!fresh && rec.lastKeys) items = shf(rec.lastKeys.map(k => all.find(x => x.key === k)).filter(Boolean));
+    else { const unseen = all.filter(x => !rec.seen.includes(x.key)); items = shf(unseen).concat(shf(all.filter(x => rec.seen.includes(x.key)))).slice(0, n); } }
+  const qs = items.map(({ key, str }) => { const [q, ok, ...bad] = str.split('|');
+    if (mode === 'tf') { const truth = Math.random() < .5, shown = truth ? ok : shf(bad)[0]; return { key, q: q + '\nالإجابة المقترحة: ' + shown, o: ['صح', 'خطأ'], a: truth ? 0 : 1, ok, shown, e: '' }; }
+    const o = shf([ok, ...bad]); return { key, q, o, a: o.indexOf(ok), ok, e: '' }; });
+  return qs;
+}
+VIEWS.lq = v => {
+  const q = R.lq; if (!q) return VIEWS.lessons();
+  const s = S.subjects.find(x => x.id === q.s), L = LESSONS[s?.lessons] || [], l = q.l === 'final' ? { title: 'الاختبار العام' } : L.find(x => x.id === q.l);
+  const all = q.qs.every((_, k) => q.ans[k] != null), pct = q.qs.length ? Math.round(q.score / q.qs.length * 100) : 0, pass = q.done && pct >= 80;
+  const qs = q.qs.map((x, k) => `<div class="card qz"><div class="qn">السؤال ${k + 1} من ${q.qs.length}</div><div class="qt" dir="auto" style="white-space:pre-line">${esc(x.q)}</div><div class="opts">${x.o.map((o, j) => `<button class="opt press ${q.ans[k] === j && !q.done ? 'sel' : ''} ${q.done && j === x.a ? 'right' : ''} ${q.done && q.ans[k] === j && j !== x.a ? 'wrong' : ''}" dir="auto" data-a="lqAns" data-i="${k}" data-j="${j}" ${q.done ? 'disabled' : ''}>${esc(o)}</button>`).join('')}</div>${q.done && q.ans[k] !== x.a ? `<div class="note" style="margin-top:8px">الصحيح: ${esc(q.mode === 'tf' ? (x.a === 0 ? 'صح' : 'خطأ, والإجابة الصحيحة: ' + x.ok) : x.ok)}</div>` : ''}</div>`).join('');
+  const res = q.done ? `<div class="card"><h3>${pass ? 'أحسنت' : 'تحتاج مراجعة'}</h3><div class="row"><b class="grow" style="font-size:22px">${q.score} من ${q.qs.length} · ${pct}%</b><span class="tag ${pass ? 'ok' : 'warn'}">${pass ? 'ناجح' : 'المطلوب 80%'}</span></div>
+    <div class="btns" style="margin-top:12px"><button class="btn pri" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode}" data-fresh="1">أسئلة مختلفة</button><button class="btn" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode}" data-fresh="0">نفس الأسئلة</button></div>
+    <div class="btns" style="margin-top:8px"><button class="btn" data-a="lqStart" data-s="${q.s}" data-l="${q.l}" data-mode="${q.mode === 'mc' ? 'tf' : 'mc'}" data-fresh="1">${q.mode === 'mc' ? 'بأسلوب صح أو خطأ' : 'بأسلوب الاختيار'}</button><button class="btn" data-a="back">رجوع</button></div></div>` : '';
+  return { title: l.title + (q.mode === 'tf' ? ' · صح/خطأ' : ''), html: `${res}${qs}${q.done ? '' : `<button class="btn pri block" style="margin-top:6px" data-a="lqCheck" ${all ? '' : 'disabled'}>تحقق من إجاباتي</button>`}<div style="height:84px"></div>` };
 };
 VIEWS.review = () => {
   const today = logicalToday(), items = [];
@@ -1307,6 +1339,16 @@ const A = {
   openCl: d => { const s = S.subjects.find(x => x.id === d.s), L = currOf(s), i = L.findIndex(x => x.id === d.id); if (lessonState(s, i) === 'locked') return toast('أنهِ الدرس السابق واجتز اختباره أولاً'); go('cl', { s: d.s, l: d.id }); },
   nextCl: d => { while (['cq', 'cl'].includes(cur().v)) R.stack.pop(); R.q = null; go('cl', { s: d.s, l: d.id }); },
   startQuiz: d => { R.q = null; go('cq', { s: d.s, l: d.id }); },
+  addLaw: () => { applyPack('law'); closeSheet(true); render(); toast('أُضيفت مادة القانون', 'ok'); },
+  lqStart: d => { const sub = S.subjects.find(x => x.id === d.s); if (!sub) return; const qs = lqBuild(sub, d.l, d.mode, d.fresh !== '0'); if (!qs.length) return toast('لا توجد أسئلة');
+    R.lq = { s: d.s, l: d.l, mode: d.mode, qs, ans: [], done: false, score: 0 }; if (cur().v === 'lq') { R.stack.pop(); } go('lq', {}); },
+  lqAns: d => { if (!R.lq || R.lq.done) return; R.lq.ans[+d.i] = +d.j; render(); },
+  lqCheck: () => { const q = R.lq; if (!q || q.done || !q.qs.every((_, k) => q.ans[k] != null)) return; q.done = true; q.score = q.qs.filter((x, k) => q.ans[k] === x.a).length;
+    const rec = lqRec(q.l), pct = Math.round(q.score / q.qs.length * 100); rec.n++; rec.best = Math.max(rec.best, pct); rec.last = pct; rec.lastKeys = q.qs.map(x => x.key); rec.seen = [...new Set([...(rec.seen || []), ...rec.lastKeys])];
+    const L = LESSONS[(S.subjects.find(x => x.id === q.s) || {}).lessons] || []; if (q.l !== 'final' && L.length && rec.seen.length >= L.find(x => x.id === q.l).pool.length) rec.seen = [];
+    const sub = S.subjects.find(x => x.id === q.s); if (sub && q.l !== 'final' && pct >= 80 && !sub.done[q.l]) sub.done[q.l] = { date: logicalToday(), score: q.score }, sub.review[q.l] ||= { step: 0, next: addDays(logicalToday(), 1) };
+    if (sub && q.mode === 'mc') { const lObj = q.l === 'final' ? { id: 'final' } : L.find(x => x.id === q.l); addCards(sub, lObj, q.qs, q.ans); }
+    save(); render(true); if (pct >= 80) confetti(); },
   qAns: d => { if (!R.q || R.q.done) return; R.q.ans[+d.i] = +d.j; render(); },
   qRetry: () => { const v = cur(); R.q = null; render(); },
   qCheck: () => { const q = R.q, s = S.subjects.find(x => x.id === q.s), l = currOf(s).find(x => x.id === q.l); if (!q.qs.every((_, k) => q.ans[k] != null)) return;
@@ -1552,7 +1594,7 @@ const AUTH = {
 };
 A.enter = () => enterApp();
 function enterApp() {
-  if (S) migrate(); if (S?.settings.lang && S.settings.lang !== LANG) setLang(S.settings.lang); $('#auth').hidden = true; $('#app').hidden = false; applyTheme(); R.stack = []; R.tab = 'today'; R.day = null; render(true); setTimeout(() => { if (S.flags?.setup === 0) showSetup(); else maybeLate(); }, 600); }
+  if (S) migrate(); if (S?.settings.lang && S.settings.lang !== LANG) setLang(S.settings.lang); $('#auth').hidden = true; $('#app').hidden = false; applyTheme(); R.stack = []; R.tab = 'today'; R.day = null; render(true); setTimeout(() => { if (S.flags?.setup === 0) showSetup(); else if (!offerLaw()) maybeLate(); }, 600); }
 
 // ================= الأحداث =================
 document.addEventListener('click', e => { const el = e.target.closest('[data-a]'); if (!el || el.disabled) return; const fn = A[el.dataset.a]; if (fn) { e.preventDefault(); fn(el.dataset, el, e); } });
